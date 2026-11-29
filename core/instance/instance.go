@@ -283,6 +283,8 @@ func (i *Instance) Stop() error {
 		i.server = nil
 		log.Println("XMBox: stopped")
 	}
+	// After the box, so that every address still recorded is removed.
+	limiter.Close()
 	return nil
 }
 

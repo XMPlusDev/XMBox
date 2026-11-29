@@ -58,7 +58,7 @@ func (d *Dispatcher) RoutedConnection(
 	}
 
 	ip := m.Source.Addr.String()
-	bucket, isLimited, reject, reason := l.CheckLimiter(m.Inbound, m.User, ip)
+	bucket, isLimited, reject, reason, release := l.CheckLimiter(m.Inbound, m.User, ip)
 	if reject {
 		conn.Close()
 		log.Printf("[%s] %s [%s] (TCP) from %s — closed", m.Inbound, reason, m.User, maskIP(ip, 2))
@@ -77,6 +77,7 @@ func (d *Dispatcher) RoutedConnection(
 			if deregister != nil {
 				deregister()
 			}
+			releaseIP(release)
 		},
 	}
 	deregister = d.tracker.add(m.Inbound, m.User, nc)
@@ -103,7 +104,7 @@ func (d *Dispatcher) RoutedPacketConnection(
 	}
 
 	ip := m.Source.Addr.String()
-	bucket, isLimited, reject, reason := l.CheckLimiter(m.Inbound, m.User, ip)
+	bucket, isLimited, reject, reason, release := l.CheckLimiter(m.Inbound, m.User, ip)
 	if reject {
 		conn.Close()
 		log.Printf("[%s] %s [%s] (UDP) from %s — closed", m.Inbound, reason, m.User, maskIP(ip, 2))
@@ -122,6 +123,7 @@ func (d *Dispatcher) RoutedPacketConnection(
 			if deregister != nil {
 				deregister()
 			}
+			releaseIP(release)
 		},
 	}
 	deregister = d.tracker.add(m.Inbound, m.User, nc)
@@ -235,6 +237,14 @@ func (c *closeNotifyPacketConn) Close() error {
 	return err
 }
 func (c *closeNotifyPacketConn) Upstream() any { return c.PacketConn }
+
+// releaseIP frees the connection's address. It runs in the background so that
+// closing a connection never waits on Redis.
+func releaseIP(release func()) {
+	if release != nil {
+		go release()
+	}
+}
 
 // --- dead connection stubs (returned on reject) ---
 

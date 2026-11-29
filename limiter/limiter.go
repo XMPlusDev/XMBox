@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -65,7 +64,7 @@ func ipField(ip, tag string) string { return ip + "|" + tag }
 // connections no longer overwrite each other at all.
 //
 // KEYS[1] the subscription's hash. ARGV: 1 field, 2 UID, 3 IP limit (0 means
-// unlimited), 4 TTL in seconds, 5 the address on its own.
+// unlimited), 4 field expiry in seconds, 5 the address on its own.
 // Returns 1 when the connection must be rejected, 0 when it is allowed.
 var ipLimitScript = redis.NewScript(`
 local field = ARGV[1]
@@ -89,7 +88,11 @@ if redis.call('HEXISTS', KEYS[1], field) == 0 then
   end
 end
 redis.call('HSET', KEYS[1], field, ARGV[2])
-redis.call('EXPIRE', KEYS[1], ARGV[4])
+-- Only ever lengthen the hash's own expiry: other nodes' fields live in it too.
+if redis.call('TTL', KEYS[1]) < tonumber(ARGV[4]) then
+  redis.call('EXPIRE', KEYS[1], ARGV[4])
+end
+redis.call('HEXPIRE', KEYS[1], ARGV[4], 'FIELDS', 1, field)
 return 0
 `)
 
@@ -105,7 +108,7 @@ type InboundInfo struct {
 	GlobalIPLimit struct {
 		config *RedisConfig
 		client *redis.Client
-		expiry time.Duration
+		live   *presence
 	}
 }
 
@@ -117,6 +120,7 @@ type Limiter struct {
 	// Shared Redis client — set once by Init(), never changed afterwards.
 	redisConfig *RedisConfig
 	redisClient *redis.Client
+	live        *presence // nil without Redis
 }
 
 // New creates an uninitialised Limiter (no Redis).
@@ -152,12 +156,31 @@ func Init(cfg *RedisConfig) error {
 	globalLimiter.redisConfig = cfg
 	globalLimiter.redisClient = rc
 	log.Printf("[Limiter] Redis initialised at %s", cfg.Addr)
+	checkRedisSupport(rc, timeout)
+	globalLimiter.live = newPresence(rc, timeout)
+	go globalLimiter.live.run()
 	return nil
 }
 
+// Close removes this node's online IPs and closes the Redis client. Call it
+// when the instance stops.
+func Close() {
+	if globalLimiter.live != nil {
+		globalLimiter.live.close()
+		globalLimiter.live = nil
+	}
+	if globalLimiter.redisClient != nil {
+		if err := globalLimiter.redisClient.Close(); err != nil {
+			log.Printf("[Limiter] error closing Redis client: %v", err)
+		}
+		globalLimiter.redisClient = nil
+		globalLimiter.redisConfig = nil
+	}
+}
+
 // AddLimiter registers a new inbound tag with the global limiter.
-// expiry is the IP-map TTL in seconds (usually equal to node UpdateInterval).
-func (l *Limiter) AddLimiter(tag string, expiry int, nodeSpeedLimit uint64, ignoreIPs []string, subscriptionList *[]api.SubscriptionInfo) error {
+// The unused int was the IP expiry; presenceTTL replaces it.
+func (l *Limiter) AddLimiter(tag string, _ int, nodeSpeedLimit uint64, ignoreIPs []string, subscriptionList *[]api.SubscriptionInfo) error {
 	info := &InboundInfo{
 		Tag:            tag,
 		NodeSpeedLimit: nodeSpeedLimit,
@@ -166,10 +189,10 @@ func (l *Limiter) AddLimiter(tag string, expiry int, nodeSpeedLimit uint64, igno
 	}
 
 	if l.redisClient != nil {
-		// Nodes share one Redis connection; the TTL is per node.
+		// Nodes share one Redis connection and one set of live addresses.
 		info.GlobalIPLimit.config = l.redisConfig
 		info.GlobalIPLimit.client = l.redisClient
-		info.GlobalIPLimit.expiry = time.Duration(expiry) * time.Second
+		info.GlobalIPLimit.live = l.live
 	} else {
 		log.Printf("[Limiter] Redis disabled — IP limiting inactive for tag %s", tag)
 	}
@@ -252,12 +275,13 @@ func (l *Limiter) RemoveSubscriptions(tag string, emails []string) {
 }
 
 // CheckLimiter checks rate and IP limits for a connection.
-// Returns (bucket, isRateLimited, reject, reason).
-func (l *Limiter) CheckLimiter(tag, email, ip string) (*rate.Limiter, bool, bool, string) {
+// Returns (bucket, isRateLimited, reject, reason, release). When release is not
+// nil the caller must call it as soon as the connection closes.
+func (l *Limiter) CheckLimiter(tag, email, ip string) (*rate.Limiter, bool, bool, string, func()) {
 	v, ok := l.InboundInfo.Load(tag)
 	if !ok {
 		log.Printf("[Limiter] no info for tag: %s", tag)
-		return nil, false, false, ""
+		return nil, false, false, "", nil
 	}
 	info := v.(*InboundInfo)
 
@@ -280,9 +304,11 @@ func (l *Limiter) CheckLimiter(tag, email, ip string) (*rate.Limiter, bool, bool
 		}
 	}
 
+	var release func()
 	if !ignored && info.GlobalIPLimit.config != nil && info.GlobalIPLimit.config.Enable {
-		if checkIPLimit(info, email, uid, ip, ipLimit, tag) {
-			return nil, false, true, "IP limit exceeded"
+		var rejected bool
+		if release, rejected = admit(info, email, uid, ip, ipLimit, tag); rejected {
+			return nil, false, true, "IP limit exceeded", nil
 		}
 	}
 
@@ -290,11 +316,11 @@ func (l *Limiter) CheckLimiter(tag, email, ip string) (*rate.Limiter, bool, bool
 	if limit > 0 {
 		lim := rate.NewLimiter(rate.Limit(limit), int(limit))
 		if existing, loaded := info.BucketHub.LoadOrStore(email, lim); loaded {
-			return existing.(*rate.Limiter), true, false, ""
+			return existing.(*rate.Limiter), true, false, "", release
 		}
-		return lim, true, false, ""
+		return lim, true, false, "", release
 	}
-	return nil, false, false, ""
+	return nil, false, false, "", release
 }
 
 // PendingTraffic bundles the data needed to report and then reset traffic.
@@ -394,8 +420,8 @@ func (l *Limiter) ResetTraffic(pending *PendingTraffic) {
 	}
 }
 
-// GetOnlineIPs returns currently connected IPs for all subscriptions under tag,
-// clearing this tag's entries from Redis afterwards.
+// GetOnlineIPs returns the addresses with an open connection on tag. It leaves
+// Redis untouched: addresses are removed when their connections close.
 func (l *Limiter) GetOnlineIPs(tag string) (*[]api.OnlineIP, error) {
 	v, ok := l.InboundInfo.Load(tag)
 	if !ok {
@@ -405,126 +431,34 @@ func (l *Limiter) GetOnlineIPs(tag string) (*[]api.OnlineIP, error) {
 
 	var online []api.OnlineIP
 
-	if info.GlobalIPLimit.config == nil || !info.GlobalIPLimit.config.Enable {
-		return &online, nil
-	}
+	if live := info.GlobalIPLimit.live; live != nil {
+		online = live.online(tag)
 
-	client := info.GlobalIPLimit.client
-	suffix := "|" + tag
-
-	// Snapshot the subscriptions before touching Redis, so the sweep below is
-	// not holding a sync.Map iteration open across every round trip.
-	type target struct{ email, key string }
-	var targets []target
-	info.SubscriptionInfo.Range(func(key, _ interface{}) bool {
-		email := key.(string)
-		targets = append(targets, target{email, ipKey(strings.TrimPrefix(email, tag+"_"))})
-		return true
-	})
-
-	// Subscriptions Redis knows nothing about, learned from the sweep itself
-	// rather than from a second EXISTS per bucket.
-	untracked := make(map[string]bool, len(targets))
-
-	for start := 0; start < len(targets); start += redisBatchSize {
-		batch := targets[start:min(start+redisBatchSize, len(targets))]
-
-		// One deadline per batch, not one for the whole sweep. A single budget
-		// spanning every subscription expires partway through on a busy node,
-		// and each one after that fails for no reason of its own.
-		ctx, cancel := context.WithTimeout(context.Background(), info.GlobalIPLimit.config.timeout())
-
-		reads := make([]*redis.MapStringStringCmd, len(batch))
-		if _, err := client.Pipelined(ctx, func(p redis.Pipeliner) error {
-			for i, t := range batch {
-				reads[i] = p.HGetAll(ctx, t.key)
+		// Drop rate buckets for subscriptions with no connection open here.
+		active := live.liveEmails(tag)
+		info.BucketHub.Range(func(key, _ interface{}) bool {
+			email := key.(string)
+			if _, ok := info.SubscriptionInfo.Load(email); ok && !active[email] {
+				info.BucketHub.Delete(email)
 			}
-			return nil
-		}); err != nil {
-			log.Printf("[Limiter] failed to read online IPs: %v", err)
-		}
-
-		deletes := make(map[string][]string, len(batch))
-		for i, t := range batch {
-			fields, err := reads[i].Result()
-			if err != nil {
-				// Leave the bucket alone: a failed read does not mean the
-				// subscription has gone quiet.
-				continue
-			}
-			if len(fields) == 0 {
-				untracked[t.email] = true
-				continue
-			}
-			claimed := make([]string, 0, len(fields))
-			for field, uid := range fields {
-				if !strings.HasSuffix(field, suffix) {
-					continue // another node's entry for the same subscription
-				}
-				id, convErr := strconv.Atoi(uid)
-				if convErr != nil {
-					continue
-				}
-				online = append(online, api.OnlineIP{Id: id, IP: strings.TrimSuffix(field, suffix)})
-				claimed = append(claimed, field)
-			}
-			if len(claimed) > 0 {
-				deletes[t.key] = claimed
-			}
-		}
-
-		// Only the fields just read are deleted, so an address recorded between
-		// the read and the delete stays to be reported next cycle rather than
-		// being dropped unreported.
-		if len(deletes) > 0 {
-			if _, err := client.Pipelined(ctx, func(p redis.Pipeliner) error {
-				for key, fields := range deletes {
-					p.HDel(ctx, key, fields...)
-				}
-				return nil
-			}); err != nil {
-				log.Printf("[Limiter] failed to clear reported IPs: %v", err)
-			}
-		}
-		cancel()
-	}
-
-	// Drop rate buckets for subscriptions Redis is no longer tracking.
-	info.BucketHub.Range(func(key, _ interface{}) bool {
-		email := key.(string)
-		if _, ok := info.SubscriptionInfo.Load(email); !ok {
 			return true
-		}
-		if untracked[email] {
-			info.BucketHub.Delete(email)
-		}
-		return true
-	})
+		})
+	}
 
 	return &online, nil
 }
 
 // --- internal helpers ---
 
-func checkIPLimit(info *InboundInfo, email string, uid int, ip string, ipLimit int, tag string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), info.GlobalIPLimit.config.timeout())
-	defer cancel()
-
-	key := ipKey(strings.TrimPrefix(email, info.Tag+"_"))
-	ttl := int(info.GlobalIPLimit.expiry / time.Second)
-	if ttl <= 0 {
-		ttl = 1
+// admit applies the IP limit to a new connection. An allowed connection must
+// call release, which may be nil, when it closes.
+func admit(inboundInfo *InboundInfo, email string, uid int, ip string, ipLimit int, tag string) (release func(), rejected bool) {
+	live := inboundInfo.GlobalIPLimit.live
+	if live == nil {
+		return nil, false
 	}
-
-	rejected, err := ipLimitScript.Run(ctx, info.GlobalIPLimit.client,
-		[]string{key}, ipField(ip, tag), uid, ipLimit, ttl, ip).Int()
-	if err != nil {
-		// Fail open. A Redis problem locking every user out of every node is a
-		// far worse outcome than briefly not enforcing the address limit.
-		log.Printf("[Limiter] IP limit check failed for %s: %v", key, err)
-		return false
-	}
-	return rejected == 1
+	key := ipKey(strings.TrimPrefix(email, inboundInfo.Tag+"_"))
+	return live.connect(key, tag, email, ip, uid, ipLimit)
 }
 
 func determineRate(nodeLimit, subLimit uint64) uint64 {
