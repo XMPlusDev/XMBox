@@ -287,7 +287,7 @@ Fallback redirect unrecognised or non-matching connections to another local serv
     "insecure": false,
     "cert_mode": "http",
     "server_name": "tld.dev",
-	"spoof": "",
+    "spoof": "",
     "spoof_method": "",
     "alpn": [
       "h2",

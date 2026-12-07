@@ -141,10 +141,6 @@ func (h *TUICInbound) Start(stage adapter.StartStage, scope *adapter.Scope) erro
 	return nil
 }
 
-//func (h *TUICInbound) Close() error {
-//	return common.Close(h.listener, h.tlsConfig, common.PtrOrNil(h.server))
-//}
-
 // ─── hot user management ─────────────────────────────────────────────────────
 
 func (h *TUICInbound) AddUsers(users []option.TUICUser) error {

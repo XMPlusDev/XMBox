@@ -199,11 +199,6 @@ func (h *TrojanInbound) Start(stage adapter.StartStage, scope *adapter.Scope) er
 	}
 	return nil
 }
-
-//func (h *TrojanInbound) Close() error {
-//	return common.Close(h.listener, h.tlsConfig, h.transport)
-//}
-
 // ─── hot user management ─────────────────────────────────────────────────────
 
 func (h *TrojanInbound) AddUsers(users []option.TrojanUser) error {

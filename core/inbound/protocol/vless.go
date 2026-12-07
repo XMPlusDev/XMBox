@@ -188,10 +188,6 @@ func (h *VLESSInbound) Start(stage adapter.StartStage, scope *adapter.Scope) err
 	return nil
 }
 
-//func (h *VLESSInbound) Close() error {
-//	return common.Close(h.service, h.listener, h.tlsConfig, h.transport)
-//}
-
 // ─── hot user management ─────────────────────────────────────────────────────
 
 // AddUsers upserts VLESS users by Name. Existing slots are updated in-place;

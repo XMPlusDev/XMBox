@@ -174,10 +174,6 @@ func (h *VMessInbound) Start(stage adapter.StartStage, scope *adapter.Scope) err
 	return nil
 }
 
-//func (h *VMessInbound) Close() error {
-//	return common.Close(h.service, h.listener, h.tlsConfig, h.transport)
-//}
-
 func (h *VMessInbound) AddUsers(users []option.VMessUser) error {
 	h.mu.Lock()
 	for _, u := range users {

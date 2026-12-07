@@ -115,10 +115,6 @@ func (h *AnyTLSInbound) Start(stage adapter.StartStage, scope *adapter.Scope) er
 	return nil
 }
 
-//func (h *AnyTLSInbound) Close() error {
-//	return common.Close(h.listener, h.tlsConfig)
-//}
-
 func (h *AnyTLSInbound) AddUsers(users []option.AnyTLSUser) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

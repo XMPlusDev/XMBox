@@ -151,11 +151,6 @@ func (h *ShadowsocksInbound) Start(stage adapter.StartStage, scope *adapter.Scop
 	scope.Add(h.listener.Close)
 	return nil
 }
-
-//func (h *ShadowsocksInbound) Close() error {
-//	return h.listener.Close()
-//}
-
 // ─── ManagedSSMServer ────────────────────────────────────────────────────────
 
 func (h *ShadowsocksInbound) SetTracker(tracker adapter.SSMTracker) {

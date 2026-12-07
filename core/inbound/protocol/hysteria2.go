@@ -267,10 +267,6 @@ func (h *Hysteria2Inbound) Start(stage adapter.StartStage, scope *adapter.Scope)
 	return nil
 }
 
-//func (h *Hysteria2Inbound) Close() error {
-//	return common.Close(h.listener, h.tlsConfig, common.PtrOrNil(h.service))
-//}
-
 func (h *Hysteria2Inbound) AddUsers(users []option.Hysteria2User) error {
 	h.mu.Lock()
 	for _, u := range users {

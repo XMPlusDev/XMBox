@@ -168,12 +168,6 @@ func (h *NaiveInbound) Start(stage adapter.StartStage, scope *adapter.Scope) err
 	return nil
 }
 
-//func (h *NaiveInbound) Close() error {
-//	return common.Close(h.listener, common.PtrOrNil(h.httpServer), h.h3Server, h.tlsConfig)
-//}
-
-// ─── hot user management ─────────────────────────────────────────────────────
-
 func (h *NaiveInbound) AddUsers(users []auth.User) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

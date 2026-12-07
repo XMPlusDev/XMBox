@@ -4,7 +4,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/host"
 	"github.com/shirou/gopsutil/v4/load"
@@ -41,10 +40,9 @@ func Collect() (*api.ServerStatus, error) {
 		s.Uptime = u
 	}
 
-	// CPU percent (non-blocking; samples over 500 ms)
-	if cpuPct, err := cpu.Percent(500*time.Millisecond, false); err == nil && len(cpuPct) > 0 {
-		s.CPU = cpuPct[0]
-	}
+	// CPU percent: the whole machine averaged over every vCPU, measured over a
+	// window of at least a second (see cpu.go)
+	s.CPU, _ = cpuUsage()
 
 	// Load averages
 	if avg, err := load.Avg(); err == nil {

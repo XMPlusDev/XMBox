@@ -159,11 +159,6 @@ func (h *ShadowTLSInbound) Start(stage adapter.StartStage, scope *adapter.Scope)
 	scope.Add(h.listener.Close)
 	return nil
 }
-
-//func (h *ShadowTLSInbound) Close() error {
-//	return h.listener.Close()
-//}
-
 // ─── hot user management ─────────────────────────────────────────────────────
 
 // AddUsers upserts ShadowTLS users by Name (v3 only; recreates service atomically).
