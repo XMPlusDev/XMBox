@@ -11,5 +11,6 @@ type ControllerInterface interface {
 type TriggerInterface interface {
 	TriggerNodeSync()
 	TriggerSubscriptionSync()
+	TriggerRuleSync()
 	GetNodeID() int
 }

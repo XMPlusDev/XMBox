@@ -34,6 +34,8 @@ type Manager struct {
 	client     api.API
 	access     sync.Mutex
 
+	customMu   sync.Mutex
+	custom     map[string]*customSet // by node tag
 	rulesMu    sync.Mutex
 	relayRules map[string]adapter.Rule
 	blockRules map[string]adapter.Rule
@@ -53,6 +55,7 @@ type Manager struct {
 func NewManager(coreInstance *instance.Instance, client api.API) *Manager {
 	return &Manager{
 		coreInstance:   coreInstance,
+		custom:         make(map[string]*customSet),
 		relayRules:     make(map[string]adapter.Rule),
 		blockRules:     make(map[string]adapter.Rule),
 		inboundScopes:  make(map[string][]*adapter.Scope),
@@ -75,6 +78,10 @@ func (m *Manager) AddNode(nodeInfo *api.NodeInfo, tag string, config *Config, pu
 	// Block rules go in before any inbound starts accepting connections.
 	if err := m.SetBlockRules(tag, blockRules); err != nil {
 		return fmt.Errorf("set block rules: %w", err)
+	}
+	// after the blocking rules, which win over them
+	if err := m.ApplyCustomRouting(tag, m.client.CustomRouting()); err != nil {
+		return fmt.Errorf("add custom routing: %w", err)
 	}
 
 	b := m.coreInstance.GetBox()
@@ -196,6 +203,9 @@ func (m *Manager) SetBlockRules(tag string, rules []api.BlockRule) error {
 
 // RemoveBlockRules removes all of a node's block rules.
 func (m *Manager) RemoveBlockRules(tag string) error {
+	if err := m.RemoveCustomRouting(tag); err != nil {
+		log.Printf("%s remove custom routing: %v", tag, err)
+	}
 	return m.SetBlockRules(tag, nil)
 }
 

@@ -241,6 +241,11 @@ func (i *Instance) handleReverbMessage(msg pusherMessage, channel string) {
 			ctrl.TriggerNodeSync()
 		}
 
+	case "rules_updated":
+		for _, ctrl := range i.controllerMap {
+			ctrl.TriggerRuleSync()
+		}
+
 	case "subscriptions_updated":
 		for _, ctrl := range i.controllerMap {
 			ctrl.TriggerSubscriptionSync()

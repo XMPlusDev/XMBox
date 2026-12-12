@@ -22,6 +22,9 @@ type Client struct {
 	resp     atomic.Value
 	eTags    map[string]string
 	access   sync.Mutex
+	// what came with the last rules answer
+	customMu sync.Mutex
+	custom   CustomRouting
 }
 
 // ClientInfo is a lightweight, loggable snapshot of the client's identity.

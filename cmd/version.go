@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = `XMBox v2611180`
+var version = `XMBox v2612130`
 
 func init() {
 	rootCmd.AddCommand(&cobra.Command{

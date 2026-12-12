@@ -62,7 +62,8 @@ type Controller struct {
 	taskManager *scheduler.Manager
 	nodeManager *node.Manager
 	subManager  *subscription.Manager
-
+
+	ruleSyncTrigger chan struct{}
 	nodeSyncTrigger         chan struct{}
 	subscriptionSyncTrigger chan struct{}
 	intervalChangeCh        chan time.Duration
@@ -90,7 +91,8 @@ func New(coreInstance *instance.Instance, apiClient api.API, config *node.Config
 		client:                  apiClient,
 		taskManager:             scheduler.NewManager(),
 		nodeManager:             node.NewManager(coreInstance, apiClient),
-		subManager:              subscription.NewManager(coreInstance, apiClient),
+		subManager:              subscription.NewManager(coreInstance, apiClient),
+		ruleSyncTrigger: make(chan struct{}, 1),
 		nodeSyncTrigger:         make(chan struct{}, 1),
 		subscriptionSyncTrigger: make(chan struct{}, 1),
 		intervalChangeCh:        make(chan time.Duration, 1),
@@ -122,6 +124,14 @@ func (c *Controller) nodePusher() func(string, any) error {
 func (c *Controller) TriggerNodeSync() {
 	select {
 	case c.nodeSyncTrigger <- struct{}{}:
+	default:
+	}
+}
+
+// TriggerRuleSync reads the routing rules and custom outbounds again, after a change on the panel.
+func (c *Controller) TriggerRuleSync() {
+	select {
+	case c.ruleSyncTrigger <- struct{}{}:
 	default:
 	}
 }
@@ -239,6 +249,12 @@ func (c *Controller) webhookTriggerLoop(fallbackInterval time.Duration) {
 			fallbackInterval = newInterval
 			log.Printf("%s webhook interval updated to %v", c.LogPrefix, newInterval)
 
+		case <-c.ruleSyncTrigger:
+			log.Printf("%s webhook rules trigger: syncing now", c.LogPrefix)
+			if err := c.ruleMonitor(); err != nil {
+				log.Printf("%s webhook rule sync error: %v", c.LogPrefix, err)
+			}
+
 		case <-c.nodeSyncTrigger:
 			if time.Since(lastSync) < debounceDuration {
 				log.Printf("%s webhook node trigger debounced", c.LogPrefix)
@@ -248,6 +264,10 @@ func (c *Controller) webhookTriggerLoop(fallbackInterval time.Duration) {
 			log.Printf("%s webhook node trigger: syncing now", c.LogPrefix)
 			if err := c.apiMonitor(); err != nil {
 				log.Printf("%s webhook node sync error: %v", c.LogPrefix, err)
+			}
+			// routing rules and custom outbounds may be what changed on the panel
+			if err := c.ruleMonitor(); err != nil {
+				log.Printf("%s webhook rule sync error: %v", c.LogPrefix, err)
 			}
 			lastSync = time.Now()
 			drainChan(c.nodeSyncTrigger)
@@ -586,6 +606,15 @@ func (c *Controller) ruleMonitor() error {
 
 	if err := c.nodeManager.SetBlockRules(c.Tag, c.pendingRules); err != nil {
 		log.Printf("%s SetBlockRules error: %v", c.LogPrefix, err)
+		return err
+	}
+	// appended again behind the new blocking rules; a node that relays takes none
+	custom := c.client.CustomRouting()
+	if c.Relay {
+		custom = api.CustomRouting{}
+	}
+	if err := c.nodeManager.ApplyCustomRouting(c.Tag, custom); err != nil {
+		log.Printf("%s ApplyCustomRouting error: %v", c.LogPrefix, err)
 		return err
 	}
 	c.blockRules = c.pendingRules

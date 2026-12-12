@@ -8,6 +8,8 @@ type API interface {
 	// Node endpoints
 	GetNodeInfo() (*NodeInfo, error)
 	GetBlockRules() ([]BlockRule, error)
+	// CustomRouting is what came with the last GetBlockRules answer.
+	CustomRouting() CustomRouting
 	GetTransitNode() (*RelayNodeInfo, error)
 
 	// Subscription endpoints
