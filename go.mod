@@ -13,7 +13,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2
-	github.com/sagernet/sing-box v1.15.0-alpha.17
+	github.com/sagernet/sing-box v1.15.0-beta.1
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
@@ -29,10 +29,10 @@ require (
 	github.com/gofrs/uuid/v5 v5.5.1
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1
 	github.com/sagernet/sing-anytls v0.0.0-20261130041010-3d7db6ab4eb1
-	github.com/sagernet/sing-quic v0.7.2-0.20261203141856-2c66a5f5ee95
+	github.com/sagernet/sing-quic v0.7.2-0.20261207120018-5d931954bd65
 	github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e
 	github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db
-	github.com/sagernet/sing-tun v0.9.7-0.20261206005929-95b95fdbf4fc
+	github.com/sagernet/sing-tun v0.9.7-0.20261210153315-5f062b671157
 	github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e
 )
 
@@ -40,6 +40,7 @@ require (
 	cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
+	filippo.io/bigmod v0.1.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/AdamSLevy/jsonrpc2/v14 v14.1.0 // indirect
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.24.0 // indirect
@@ -294,12 +295,13 @@ require (
 	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077 // indirect
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b // indirect
 	github.com/sagernet/sing-cloudflared v0.1.4-0.20261130041832-2a193a6e353e // indirect
+	github.com/sagernet/sing-ikev2 v0.0.0-20261212033313-16fa337ebd5d // indirect
 	github.com/sagernet/sing-mux v0.3.10-0.20261130041448-9cdc0254e52b // indirect
-	github.com/sagernet/sing-openconnect v0.1.1-0.20261203142752-e51fea22dc3c // indirect
-	github.com/sagernet/sing-openvpn v0.1.1-0.20261125120933-28a40b4ceb1f // indirect
+	github.com/sagernet/sing-openconnect v0.1.1-0.20261212042432-a68be7bbf3dd // indirect
+	github.com/sagernet/sing-openvpn v0.1.1-0.20261212042432-d665e5f26dc0 // indirect
 	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6 // indirect
 	github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496 // indirect
-	github.com/sagernet/sing-usbip v0.0.0-20260817040617-28bd42667eca // indirect
+	github.com/sagernet/sing-usbip v0.0.0-20261207105222-acdb2783a594 // indirect
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1 // indirect
 	github.com/sagernet/tailscale v1.106.3-sing-box-1.15-mod.1 // indirect
 	github.com/sagernet/wireguard-go v0.0.8-0.20261126003404-5825d8004736 // indirect
