@@ -134,11 +134,12 @@ func Init(cfg *RedisConfig) error {
 	}
 	timeout := cfg.timeout()
 	rc := redis.NewClient(&redis.Options{
-		Network:  cfg.Network,
-		Addr:     cfg.Addr,
-		Username: cfg.Username,
-		Password: cfg.Password,
-		DB:       cfg.DB,
+		Network:   cfg.Network,
+		Addr:      cfg.Addr,
+		Username:  cfg.Username,
+		Password:  cfg.Password,
+		DB:        cfg.DB,
+		TLSConfig: cfg.tlsConfig(),
 		// Set explicitly rather than inheriting go-redis' CPU-derived default,
 		// which is unrelated to how many connections this node accepts.
 		PoolSize: cfg.poolSize(),
