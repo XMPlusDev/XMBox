@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"reflect"
@@ -62,7 +63,7 @@ type Controller struct {
 	taskManager *scheduler.Manager
 	nodeManager *node.Manager
 	subManager  *subscription.Manager
-
+
 	ruleSyncTrigger chan struct{}
 	nodeSyncTrigger         chan struct{}
 	subscriptionSyncTrigger chan struct{}
@@ -80,6 +81,7 @@ type Controller struct {
 	closed       bool
 	pendingRules []api.BlockRule
 	hasPending   bool
+	loggedRules  string // the rules last reported in the log
 }
 
 // New constructs a Controller.  pusher may be nil.
@@ -91,7 +93,7 @@ func New(coreInstance *instance.Instance, apiClient api.API, config *node.Config
 		client:                  apiClient,
 		taskManager:             scheduler.NewManager(),
 		nodeManager:             node.NewManager(coreInstance, apiClient),
-		subManager:              subscription.NewManager(coreInstance, apiClient),
+		subManager:              subscription.NewManager(coreInstance, apiClient),
 		ruleSyncTrigger: make(chan struct{}, 1),
 		nodeSyncTrigger:         make(chan struct{}, 1),
 		subscriptionSyncTrigger: make(chan struct{}, 1),
@@ -163,6 +165,7 @@ func (c *Controller) Start() error {
 		return fmt.Errorf("GetBlockRules: %w", err)
 	}
 	c.blockRules = blockRules
+	c.loggedRules = rulesKey(blockRules, c.client.CustomRouting())
 	log.Printf("%s loaded %d block rules", c.LogPrefix, len(blockRules))
 
 	subscriptions, err := c.client.GetSubscriptionList()
@@ -619,8 +622,21 @@ func (c *Controller) ruleMonitor() error {
 	}
 	c.blockRules = c.pendingRules
 	c.pendingRules, c.hasPending = nil, false
-	log.Printf("%s updated %d block rules", c.LogPrefix, len(c.blockRules))
+	// the rules are applied on every new answer, but only reported when they differ
+	if key := rulesKey(c.blockRules, c.client.CustomRouting()); key != c.loggedRules {
+		c.loggedRules = key
+		log.Printf("%s updated %d block rules", c.LogPrefix, len(c.blockRules))
+	}
 	return nil
+}
+
+// rulesKey is equal for two answers that hold the same rules and custom routing.
+func rulesKey(rules []api.BlockRule, custom api.CustomRouting) string {
+	if len(rules) == 0 {
+		rules = nil // none and an empty list are the same
+	}
+	b, _ := json.Marshal([]any{rules, custom})
+	return string(b)
 }
 
 func (c *Controller) certMonitor() error {

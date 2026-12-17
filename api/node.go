@@ -612,6 +612,10 @@ func (c *Client) GetBlockRules() ([]BlockRule, error) {
 
 	list, ok := response.CheckGet("blockingRule")
 	if !ok {
+		// a node with no rules remembers the ETag too, or it downloads them again every time
+		if etag := res.Header().Get("ETag"); etag != "" {
+			c.eTags["rule"] = etag
+		}
 		return []BlockRule{}, nil
 	}
 	rules, err := parseBlockRules(list)
