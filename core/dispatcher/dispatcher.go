@@ -82,7 +82,11 @@ func (d *Dispatcher) RoutedConnection(
 	}
 	deregister = d.tracker.add(m.Inbound, m.User, nc)
 
-	return counter.NewConnCounter(nc, t.GetCounter(m.User))
+	var out net.Conn = nc
+	if touch := l.Watch(m.Inbound, m.User, ip); touch != nil {
+		out = &activityConn{Conn: nc, touch: touch}
+	}
+	return counter.NewConnCounter(out, t.GetCounter(m.User))
 }
 
 // RoutedPacketConnection implements adapter.ConnectionTracker for UDP connections.
@@ -128,7 +132,11 @@ func (d *Dispatcher) RoutedPacketConnection(
 	}
 	deregister = d.tracker.add(m.Inbound, m.User, nc)
 
-	return counter.NewPacketConnCounter(nc, t.GetCounter(m.User))
+	var out N.PacketConn = nc
+	if touch := l.Watch(m.Inbound, m.User, ip); touch != nil {
+		out = &activityPacketConn{PacketConn: nc, touch: touch}
+	}
+	return counter.NewPacketConnCounter(out, t.GetCounter(m.User))
 }
 
 // RoutedFlow implements adapter.ConnectionTracker for TUN gVisor fast-path

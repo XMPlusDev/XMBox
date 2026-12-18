@@ -1,0 +1,16 @@
+# XMBox in Docker.
+#
+# The whole config folder is mounted, not single files: certificates, the ACME account and
+# self-signed certificates are written beside config.yaml, and would otherwise stay in the
+# container and be lost with it.
+#
+# Before the first start, put config.yaml, dns.json and route.json (from the "files" folder)
+# in /etc/XMBox on the server.
+services:
+  xmbox:
+    image: ghcr.io/xmplusdev/xmbox:latest
+    container_name: xmbox
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /etc/XMBox:/etc/XMBox

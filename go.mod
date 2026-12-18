@@ -13,7 +13,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/sagernet/sing v0.9.7-0.20261215065026-5380e42d66c5
-	github.com/sagernet/sing-box v1.14.10-0.20261217110257-4047513ce96b
+	github.com/sagernet/sing-box v1.15.0-beta.2
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2

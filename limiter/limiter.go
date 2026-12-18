@@ -478,6 +478,24 @@ func determineRate(nodeLimit, subLimit uint64) uint64 {
 	}
 }
 
+// Watch returns the function a connection calls whenever bytes move on it, after it
+// was admitted by CheckLimiter, or nil when its address is not tracked (the limit is off,
+// or the address is ignored). The address counts as online only while its connections
+// move traffic: see presence.go. A non-nil error from the function means the address
+// went idle, lost its place to another, and must not carry traffic again.
+func (l *Limiter) Watch(tag, email, ip string) func() error {
+	v, ok := l.InboundInfo.Load(tag)
+	if !ok {
+		return nil
+	}
+	info := v.(*InboundInfo)
+	live := info.GlobalIPLimit.live
+	if live == nil {
+		return nil
+	}
+	return live.watch(ipKey(strings.TrimPrefix(email, info.Tag+"_")), tag, ip)
+}
+
 func emailKey(tag, email string) string {
 	return tag + "_" + email
 }
