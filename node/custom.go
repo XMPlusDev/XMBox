@@ -28,6 +28,20 @@ type customOutbound struct {
 // Several nodes share one sing-box, so each node's copy of an outbound carries the node's tag.
 func customOutboundTag(nodeTag, tag string) string { return nodeTag + "_out_" + tag }
 
+// renameRef gives a reference, in either form, the node's own tag.
+func renameRef(v any, tags map[string]string) any {
+	switch ref := v.(type) {
+	case string:
+		if to := tags[ref]; to != "" {
+			return to
+		}
+	case map[string]any:
+		if name, ok := ref["tag"].(string); ok && tags[name] != "" {
+			ref["tag"] = tags[name]
+		}
+	}
+	return v
+}
 // buildCustomRouting turns the panel's outbounds and rules into sing-box options, for one node. Rules only match the
 // node's own inbound. "direct" is a direct outbound of the node's own. Anything sing-box will not take is left out
 // and reported, so that one mistake does not stop the rest.
@@ -66,7 +80,7 @@ func buildCustomRouting(ctx context.Context, nodeTag string, custom api.CustomRo
 	for _, m := range parsed {
 		name := m["tag"].(string)
 		// an outbound may dial through, or choose among, others of them
-		if to, ok := m["detour"].(string); ok && tags[to] != "" {
+		/*if to, ok := m["detour"].(string); ok && tags[to] != "" {
 			m["detour"] = tags[to]
 		}
 		if members, ok := m["outbounds"].([]any); ok {
@@ -78,6 +92,16 @@ func buildCustomRouting(ctx context.Context, nodeTag string, custom api.CustomRo
 		}
 		if to, ok := m["default"].(string); ok && tags[to] != "" {
 			m["default"] = tags[to]
+		}*/
+		for _, key := range []string{"detour", "default"} {
+			if v, ok := m[key]; ok {
+				m[key] = renameRef(v, tags)
+			}
+		}
+		if members, ok := m["outbounds"].([]any); ok {
+			for i, member := range members {
+				members[i] = renameRef(member, tags)
+			}
 		}
 		m["tag"] = tags[name]
 		raw, err := json.Marshal(m)
@@ -163,7 +187,7 @@ func (m *Manager) ApplyCustomRouting(tag string, custom api.CustomRouting) error
 
 	var fresh []adapter.Rule
 	for i, options := range rules {
-		if _, ok := next.outbounds[options.DefaultOptions.RouteOptions.Outbound]; !ok {
+		if _, ok := next.outbounds[options.DefaultOptions.RouteOptions.Outbound.Tag]; !ok {
 			continue // its outbound did not start; that was reported above
 		}
 		rule, err := R.NewRule(ctx, m.coreInstance.GetLogFactory().Logger(), options, true)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sync"
 	"sync/atomic"
+	"slices"
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/inbound"
@@ -26,9 +27,6 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	aTLS "github.com/sagernet/sing/common/tls"
-
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 )
 
 // NaiveConfigureHTTP3ListenerFunc is set by the naivequic init package
@@ -128,17 +126,18 @@ func (h *NaiveInbound) Start(stage adapter.StartStage, scope *adapter.Scope) err
 			return err
 		}
 		h.httpServer = &http.Server{
-			Handler: h2c.NewHandler(h, &http2.Server{}),
+			Handler: h,
 			BaseContext: func(net.Listener) context.Context {
 				return h.ctx
 			},
 		}
+		badhttp.ConfigureHTTP2(h.httpServer)
 		ln := net.Listener(tcpListener)
 		if h.tlsConfig != nil {
 			if len(h.tlsConfig.NextProtos()) == 0 {
-				h.tlsConfig.SetNextProtos([]string{http2.NextProtoTLS, "http/1.1"})
-			} else if !common.Contains(h.tlsConfig.NextProtos(), http2.NextProtoTLS) {
-				h.tlsConfig.SetNextProtos(append([]string{http2.NextProtoTLS}, h.tlsConfig.NextProtos()...))
+				h.tlsConfig.SetNextProtos([]string{"h2", "http/1.1"})
+			} else if !slices.Contains(h.tlsConfig.NextProtos(), "h2") {
+				h.tlsConfig.SetNextProtos(append([]string{"h2"}, h.tlsConfig.NextProtos()...))
 			}
 			ln = aTLS.NewListener(tcpListener, h.tlsConfig)
 		}
@@ -207,8 +206,12 @@ func (h *NaiveInbound) DelUsers(names []string) error {
 // ─── HTTP handler ─────────────────────────────────────────────────────────────
 
 func (h *NaiveInbound) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	if request.Method == http.MethodGet || request.Method == http.MethodHead {
+		http.NotFound(writer, request)
+		return
+	}
 	ctx := log.ContextWithNewID(request.Context())
-	if request.Method != "CONNECT" {
+	if request.Method != http.MethodConnect {
 		naiveRejectHTTP(writer, http.StatusBadRequest)
 		h.logBadRequest(ctx, request, E.New("not CONNECT request"))
 		return
@@ -283,7 +286,7 @@ func (h *NaiveInbound) serveNaiveConn(ctx context.Context, waitForClose bool, co
 		h.router.RouteConnectionEx(ctx, conn, metadata, nil)
 	} else {
 		done := make(chan struct{})
-		wrapper := v2rayhttp.NewHTTP2Wrapper(conn)
+		wrapper := v2rayhttp.NewHTTP2Wrapper(ctx, conn)
 		h.router.RouteConnectionEx(ctx, wrapper, metadata, N.OnceClose(func(error) {
 			close(done)
 		}))

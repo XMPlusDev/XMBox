@@ -94,8 +94,8 @@ func newShadowTLSInbound(
 		handshakeForServerName = make(map[string]shadowtls.HandshakeConfig)
 		if options.HandshakeForServerName != nil {
 			for _, entry := range options.HandshakeForServerName.Entries() {
-				if entry.Value.Detour != "" {
-					h.references = append(h.references, entry.Value.Detour)
+				if entry.Value.Detour.Tag != "" {
+					h.references = append(h.references, entry.Value.Detour.Tag)
 				}
 				d, err := dialer.New(ctx, entry.Value.DialerOptions, entry.Value.ServerIsDomain())
 				if err != nil {
@@ -119,8 +119,8 @@ func newShadowTLSInbound(
 		return nil, err
 	}
 	
-	if options.Handshake.Detour != "" {
-		h.references = append(h.references, options.Handshake.Detour)
+	if options.Handshake.Detour.Tag != "" {
+		h.references = append(h.references, options.Handshake.Detour.Tag)
 	}
 	h.baseHandshake = shadowtls.HandshakeConfig{
 		Server: options.Handshake.ServerOptions.Build(),
@@ -281,6 +281,7 @@ func (h *shadowtlsHandler) NewConnectionEx(ctx context.Context, conn net.Conn, s
 	// place the ShadowTLS user name is visible; the inner protocol identifies
 	// the user by its own credential.
 	if userName, _ := auth.UserFromContext[string](ctx); userName != "" {
+		metadata.User = adapter.ContextFrom(ctx).User
 		h.logger.InfoContext(ctx, "[", userName, "] authenticated, forwarding to ", metadata.InboundDetour)
 	}
 	h.router.RouteConnectionEx(ctx, conn, metadata, onClose)

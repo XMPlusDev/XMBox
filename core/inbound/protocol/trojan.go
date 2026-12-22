@@ -77,8 +77,8 @@ func newTrojanInbound(
 			return nil, err
 		}
 		h.tlsConfig = tlsConfig
-		if options.TLS.Reality != nil && options.TLS.Reality.Enabled && options.TLS.Reality.Handshake.Detour != "" {
-			h.references = []string{options.TLS.Reality.Handshake.Detour}
+		if options.TLS.Reality != nil && options.TLS.Reality.Enabled && options.TLS.Reality.Handshake.Detour.Tag != "" {
+			h.references = []string{options.TLS.Reality.Handshake.Detour.Tag}
 		}
 	}
 

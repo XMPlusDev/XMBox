@@ -30,7 +30,7 @@ func RelayRuleOptions(tag string, relayTag string, subscription *api.Subscriptio
 	rule.DefaultOptions.Inbound = badoption.Listable[string]{tag}
 	rule.DefaultOptions.AuthUser = badoption.Listable[string]{sub_module.BuildUserTag(tag, subscription)}
 	rule.DefaultOptions.RuleAction.Action = "route"
-	rule.DefaultOptions.RuleAction.RouteOptions.Outbound = RelayOutboundTag(relayTag, subscription)
+	rule.DefaultOptions.RuleAction.RouteOptions.Outbound = option.OutboundReference{Tag: RelayOutboundTag(relayTag, subscription)}
 
 	return rule, nil
 }

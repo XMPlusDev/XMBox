@@ -230,17 +230,18 @@ func shadowTLSOutbound(relayTag string, server option.ServerOptions, password st
 // of it. Detour lives on the embedded DialerOptions, which each protocol's
 // options struct carries separately.
 func setRelayDetour(out *option.Outbound, detour string) {
+	ref := option.OutboundReference{Tag: detour}
 	switch opts := out.Options.(type) {
 	case *option.VLESSOutboundOptions:
-		opts.Detour = detour
+		opts.Detour = ref
 	case *option.VMessOutboundOptions:
-		opts.Detour = detour
+		opts.Detour = ref
 	case *option.TrojanOutboundOptions:
-		opts.Detour = detour
+		opts.Detour = ref
 	case *option.ShadowsocksOutboundOptions:
-		opts.Detour = detour
+		opts.Detour = ref
 	case *option.AnyTLSOutboundOptions:
-		opts.Detour = detour
+		opts.Detour = ref
 	}
 }
 
