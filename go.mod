@@ -13,7 +13,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/sagernet/sing v0.9.7-0.20261221092956-36ef201ba833
-	github.com/sagernet/sing-box v1.14.12-0.20261224114552-744473e94642
+	github.com/sagernet/sing-box v1.15.0-beta.6
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
@@ -286,7 +286,6 @@ require (
 	github.com/sagernet/sing-cloudflared v0.1.4-0.20261222102955-90d26f53df6a // indirect
 	github.com/sagernet/sing-ikev2 v0.0.0-20261222092754-9048c43ef92e // indirect
 	github.com/sagernet/sing-mux v0.3.10-0.20261223024355-29cb9368ad34 // indirect
-	github.com/sagernet/sing-netbird v0.0.0-20261224114524-a860c75bc845 // indirect
 	github.com/sagernet/sing-openconnect v0.1.1-0.20261220134724-1a09e4663452 // indirect
 	github.com/sagernet/sing-openvpn v0.1.1-0.20261217042010-ab47cee6201b // indirect
 	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261222105445-5a07ac6276e6 // indirect
