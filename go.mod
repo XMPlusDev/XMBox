@@ -5,7 +5,7 @@ go 1.26.11
 toolchain go1.27.3
 
 require (
-	dario.cat/mergo v1.0.2
+	dario.cat/mergo v1.1.0
 	github.com/bitly/go-simplejson v0.5.1
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-acme/lego/v5 v5.10.3
